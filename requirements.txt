@@ -1,5 +1,19 @@
-fastapi==0.111.0
-uvicorn[standard]==0.30.1
-websockets==12.0
-httpx==0.27.0
-python-dotenv==1.0.1
+# ==============================================================================
+# 🎙️⚡ SAARTHI WEBSOCKET LIVE OMNI-ENGINE (RENDER 5) — REQUIREMENTS (Mark 53.2 • 01 Dec 2026)
+# Target Runtime: Python 3.12.8+ / 3.14+ (Async WSS Audio Streaming + Whisper STT + LLM)
+# Developed By: AR PATEL STUDIO & ARK PATEL STUDIO (Amit Patel — India)
+# ==============================================================================
+
+# --- Core Async ASGI Web Framework, WebSockets & Validation ---
+fastapi>=0.165.0,<1.0.0
+uvicorn[standard]>=0.55.0,<1.0.0
+websockets>=15.0,<18.0
+pydantic>=2.14.4,<3.0.0
+
+# --- AI SDK (Whisper STT + LPU Chat/Vision), HTTP/2 Client & 2026 TLS CA Bundle ---
+groq>=1.7.0,<2.0.0
+httpx[http2]>=0.28.1,<1.0.0
+certifi>=2026.11.20
+
+# --- Environment Config ---
+python-dotenv>=1.2.4,<2.0.0
