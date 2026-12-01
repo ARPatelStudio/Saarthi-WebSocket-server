@@ -1,0 +1,81 @@
+# ==============================================================================
+# 🎙️⚡ SAARTHI LIVE OMNI-ENGINE (RENDER 5) — PRODUCTION RENDER BLUEPRINT (Mark 53.2 • 01 Dec 2026)
+# Developed By: AR PATEL STUDIO & ARK PATEL STUDIO (Amit Patel — India)
+#
+# DEPLOYMENT:
+#   Render Dashboard -> New + -> Blueprint -> Select `Saarthi-WebSocket-server` repo.
+#   Render will auto-configure Python 3.12.8, `/health` probe, WS keepalive flags,
+#   and prompt securely for `sync: false` keys so zero secrets live in GitHub.
+# ==============================================================================
+
+services:
+  - type: web
+    name: saarthi-websocket-server
+    runtime: python
+    branch: main
+    region: singapore
+    # Use `free` for testing; switch to `starter` for always-on 24x7 live audio WebSockets
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health
+
+    # Skip redundant rebuilds when only documentation or config templates change
+    buildFilter:
+      ignoredPaths:
+        - README.md
+        - .gitignore
+        - .env.example
+        - docs/**
+
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+
+    # Single-worker lock keeps in-memory ConnectionManager & `/api/broadcast` unified.
+    # Proxy headers + 25s WS keepalive pings prevent mobile NAT & Render LB timeouts.
+    startCommand: >-
+      uvicorn main:app
+      --host 0.0.0.0
+      --port $PORT
+      --workers 1
+      --proxy-headers
+      --forwarded-allow-ips="*"
+      --ws-ping-interval 25
+      --ws-ping-timeout 25
+
+    envVars:
+      # --- 1. Runtime, Concurrency Lock & CORS ---
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: "*"
+
+      # --- 2. Live Audio VAD (Voice Activity Detection) Defaults ---
+      - key: VAD_AMPLITUDE_THRESHOLD
+        value: "1500"
+      - key: VAD_SILENCE_SEC
+        value: "1.5"
+      - key: VAD_SAMPLE_RATE
+        value: "16000"
+
+      # --- 3. Saarthi 5-Node Cloud Mesh Links ---
+      - key: SAARTHI_CORE_URL
+        value: "https://saarthi-ai-backend.onrender.com"
+      - key: VECTOR_SERVER_URL
+        value: "https://saarthi-vector-brain.onrender.com"
+
+      # --- 4. Gateway Master Auth (Prompted Securely in Render Dashboard) ---
+      - key: SAARTHI_API_KEY
+        sync: false
+
+      # --- 5. Self-Healing Whisper STT & Multi-Provider LLM / Vision Keys ---
+      - key: GROQ_API_KEYS
+        sync: false
+      - key: GEMINI_API_KEYS
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
