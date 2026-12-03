@@ -1,23 +1,27 @@
 # ==============================================================================
-# 🎙️👁️⚡ SAARTHI LIVE OMNI-ENGINE (RENDER 5 — Mark 54.0 • 03 Dec 2026)
-# Dedicated Real-Time WebSocket Audio Streaming, Whisper STT, Vision & AGI Server
+# 🎙️👁️⚡ SAARTHI LIVE OMNI-ENGINE (RENDER 5 — Mark 54.1 • 03 Dec 2026)
+# Universal End-to-End 16-Provider Auto-Updating WebSocket Audio, Whisper STT, Vision & AGI Server
 # Developed By: AR PATEL STUDIO & ARK PATEL STUDIO (Amit Patel — India)
 #
-# 🛡️ ZERO-DELETION PRODUCTION UPGRADE (100% Mark 53.2 Preserved + Audited Fixes):
+# 🛡️ ZERO-DELETION PRODUCTION UPGRADE (100% Mark 54.0 Preserved + Universal Auto-Updater):
 # 1. Preserves 100% original contracts:
 #    - `GET/HEAD /` ("Supreme Mainframe is Online." + "WebSocket Audio Streaming API")
 #    - `ConnectionManager` (`connect`, `disconnect`, `send_json`, `broadcast_json`, `manager`)
 #    - `/ws/live_chat` (`heartbeat` -> `heartbeat_ack`, `init` -> `system`,
 #      `audio_stream` -> `transcription_update` + `ai_response`, `text_command` -> `ai_response`).
-# 2. True Non-Blocking Cancellable Turn Tasks (`asyncio.Task`):
-#    - Unblocks WebSocket receive loop during STT/LLM execution so Android `abort_generation`
-#      and `heartbeat` frames are processed immediately and cancel in-flight LLM calls cleanly.
-# 3. Pre-STT Dual Peak + 16kHz PCM RMS Silence Gate (`get_rms_amplitude`) + Whisper Mark 54.0:
-#    - `verbose_json` (`no_speech_prob` + `avg_logprob`), `temperature=0.0`, clean Hinglish
-#      `WHISPER_VOCAB_PROMPT`, `"Thank you."` silence drop, Unicode foreign-script detection
-#      (Korean/CJK/Cyrillic/Arabic/Urdu/Spanish `¿`/`¡`), and 1-shot `language="hi"` rescue.
-# 4. GA-First Gemini 2.5 Flash Priority + HTTP 429-Safe Guard (100% Parity with Android Mark 31.9)
-#    + Official `x-goog-api-key` Header Auth & Zero-Leak Logging Hygiene.
+# 2. Universal End-to-End Automatic LLM Auto-Updater (All 16 Global Operators):
+#    - Supports GROQ, GEMINI, DEEPSEEK, OPENROUTER, OPENAI, ANTHROPIC, XAI_GROK, MISTRAL,
+#      CEREBRAS, SAMBANOVA, NVIDIA_NIM, TOGETHER, FIREWORKS, COHERE, PERPLEXITY, HUGGINGFACE.
+#    - Automatically discovers & ranks live Text, Vision, and STT models on boot, every 6h,
+#      on failed-sync 5-min retry, and immediately on HTTP 400/404 model self-healing.
+# 3. Smart Multi-Format Key Pool & Exact Sync Diagnostics:
+#    - Parses comma, newline, space, and semicolon separated keys PLUS numbered env vars
+#      (`GEMINI_API_KEY_1..10`, `GROQ_API_KEY_1..10`, etc.) so single key works now and keys
+#      2, 3, 4, 5 scale automatically with zero code edits.
+#    - Multi-key Pendulum retry during live discovery + redacted HTTP error logs + `/health`
+#      `sync_status` telemetry (detects HTTP 403 Android-restricted keys immediately).
+# 4. Non-Blocking Cancellable Turn Tasks (`abort_generation`), Dual Peak+RMS Silence Gate,
+#    Hinglish `verbose_json` Whisper STT + Hindi Drift Rescue, & GA-First Gemini 2.5 Flash.
 # ==============================================================================
 
 import os
@@ -35,7 +39,7 @@ import asyncio
 import datetime
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 from dotenv import load_dotenv
@@ -132,6 +136,8 @@ def _redact_secrets(text: str) -> str:
     cleaned = re.sub(r"([?&](?:key|api_key|token)=)[^&\s'\"]+", r"\1***", str(text or ""), flags=re.IGNORECASE)
     cleaned = re.sub(r"(Bearer\s+)[A-Za-z0-9._\-]+", r"\1***", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"(x-goog-api-key['\":\s=]+)[A-Za-z0-9._\-]+", r"\1***", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(x-api-key['\":\s=]+)[A-Za-z0-9._\-]+", r"\1***", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(AIza[0-9A-Za-z_\-]{10})[0-9A-Za-z_\-]+", r"\1***", cleaned)
     cleaned = re.sub(r"://([^:/\s]+):([^@/\s]+)@", r"://\1:***@", cleaned)
     return cleaned
 
@@ -151,13 +157,13 @@ def _create_async_http_client() -> httpx.AsyncClient:
             timeout=httpx.Timeout(LLM_CALL_TIMEOUT, connect=10.0),
             http2=True,
             follow_redirects=True,
-            headers={"User-Agent": "Saarthi-Live-Omni-Engine/54.0"},
+            headers={"User-Agent": "Saarthi-Live-Omni-Engine/54.1"},
         )
     except Exception:
         return httpx.AsyncClient(
             timeout=httpx.Timeout(LLM_CALL_TIMEOUT, connect=10.0),
             follow_redirects=True,
-            headers={"User-Agent": "Saarthi-Live-Omni-Engine/54.0"},
+            headers={"User-Agent": "Saarthi-Live-Omni-Engine/54.1"},
         )
 
 
@@ -291,14 +297,14 @@ def _sanitize_transcript(raw_text: str) -> str:
 
 
 # ==============================================================================
-# 🧠🎙️👁️ SELF-HEALING ASYNC LIVE OMNI ORCHESTRATOR (Mark 54.0 — 03 Dec 2026)
-# - Whisper STT Failover (Groq Whisper Turbo / v3 -> OpenAI Whisper) with
-#   verbose_json + Hinglish Vocab Conditioning + Korean/Spanish/Urdu Auto-Rescue
-# - 5-Provider Async Text & Dual-View Vision Failover with GA-First Gemini 2.5 Flash
-# - Official `x-goog-api-key` Header Auth for Gemini + Pendulum Key Rotation
+# 🧠🎙️👁️ UNIVERSAL 16-PROVIDER SELF-HEALING LIVE OMNI ORCHESTRATOR (Mark 54.1)
+# - Whisper STT Failover (Groq Whisper Turbo / v3 -> OpenAI Whisper) + Auto-Heal
+# - 16-Provider Async Text & Dual-View Vision Auto-Discovery + GA-First Gemini 2.5 Flash
+# - Comma/Newline/Space + Numbered Env Key Pool (`_KEY_1..10`) + Exact Sync Telemetry
 # ==============================================================================
 class LiveOmniOrchestrator:
     AUTO_SYNC_TTL_SEC = 6 * 60 * 60
+    FAILED_SYNC_RETRY_SEC = 5 * 60
     HEAL_COOLDOWN_SEC = 60
     SHORT_RPM_COOLDOWN_SEC = 120
     DAILY_QUOTA_COOLDOWN_SEC = 25 * 60
@@ -323,8 +329,14 @@ class LiveOmniOrchestrator:
         "gemini-1.5-flash",
         "gemini-1.5-pro",
         "gemini-1.0-pro",
+        "gemini-pro-vision",
         "claude-3-7-sonnet-latest",
         "claude-3-5-sonnet-latest",
+        "claude-3-5-haiku-latest",
+        "claude-3-opus-latest",
+        "pixtral-large-latest",
+        "pixtral-large-2411",
+        "mistral-medium-latest",
     }
 
     DEPRIORITIZED_GEMINI_TOKENS = (
@@ -337,14 +349,17 @@ class LiveOmniOrchestrator:
         "embedding", "embed", "whisper", "tts", "audio", "speech", "transcribe",
         "orpheus", "canopylabs", "playai", "kokoro", "prompt-guard", "safeguard",
         "dall-e", "imagen", "veo", "flux", "stable-diffusion", "moderation",
-        "guard", "rerank", "bge-", "aqa", "bison", "gecko", "realtime", "sora",
-        "lyria", "allam-2-7b", ":batch"
+        "guard", "rerank", "bge-", "aqa", "bison", "gecko", "text-bison",
+        "davinci", "babbage", "curie", "ada", "realtime", "sora", "lyria",
+        "allam-2-7b", ":batch",
     )
 
+    # All 16 Global Operators (100% Parity with Android LLMOrchestratorEngine Mark 31.9)
     PROVIDER_SPECS: List[Dict[str, Any]] = [
         {
             "id": "GROQ",
             "env_keys": ("GROQ_API_KEYS", "GROQ_API_KEY"),
+            "numbered_prefixes": ("GROQ_API_KEY",),
             "chat_url": "https://api.groq.com/openai/v1/chat/completions",
             "discovery_url": "https://api.groq.com/openai/v1/models",
             "auth_type": "BEARER",
@@ -354,7 +369,8 @@ class LiveOmniOrchestrator:
         },
         {
             "id": "GEMINI",
-            "env_keys": ("GEMINI_API_KEYS", "GEMINI_API_KEY", "GOOGLE_API_KEY"),
+            "env_keys": ("GEMINI_API_KEYS", "GEMINI_API_KEY", "GOOGLE_API_KEYS", "GOOGLE_API_KEY"),
+            "numbered_prefixes": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
             "chat_url": "https://generativelanguage.googleapis.com/v1beta/models",
             "discovery_url": "https://generativelanguage.googleapis.com/v1beta/models",
             "auth_type": "GEMINI_HEADER",
@@ -376,6 +392,7 @@ class LiveOmniOrchestrator:
         {
             "id": "DEEPSEEK",
             "env_keys": ("DEEPSEEK_API_KEYS", "DEEPSEEK_API_KEY"),
+            "numbered_prefixes": ("DEEPSEEK_API_KEY",),
             "chat_url": "https://api.deepseek.com/chat/completions",
             "discovery_url": "https://api.deepseek.com/models",
             "auth_type": "BEARER",
@@ -386,6 +403,7 @@ class LiveOmniOrchestrator:
         {
             "id": "OPENROUTER",
             "env_keys": ("OPENROUTER_API_KEYS", "OPENROUTER_API_KEY"),
+            "numbered_prefixes": ("OPENROUTER_API_KEY",),
             "chat_url": "https://openrouter.ai/api/v1/chat/completions",
             "discovery_url": "https://openrouter.ai/api/v1/models",
             "auth_type": "BEARER",
@@ -396,12 +414,134 @@ class LiveOmniOrchestrator:
         {
             "id": "OPENAI",
             "env_keys": ("OPENAI_API_KEYS", "OPENAI_API_KEY"),
+            "numbered_prefixes": ("OPENAI_API_KEY",),
             "chat_url": "https://api.openai.com/v1/chat/completions",
             "discovery_url": "https://api.openai.com/v1/models",
             "auth_type": "BEARER",
             "default_text": ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "o4-mini"],
             "default_vision": ["gpt-6.2-sol", "gpt-6.1-terra"],
             "default_stt": ["whisper-1"],
+        },
+        {
+            "id": "ANTHROPIC",
+            "env_keys": ("ANTHROPIC_API_KEYS", "ANTHROPIC_API_KEY"),
+            "numbered_prefixes": ("ANTHROPIC_API_KEY",),
+            "chat_url": "https://api.anthropic.com/v1/messages",
+            "discovery_url": "https://api.anthropic.com/v1/models",
+            "auth_type": "ANTHROPIC_HEADER",
+            "default_text": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-4-20250514"],
+            "default_vision": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"],
+            "default_stt": [],
+        },
+        {
+            "id": "XAI_GROK",
+            "env_keys": ("XAI_API_KEYS", "XAI_API_KEY", "GROK_API_KEYS", "GROK_API_KEY"),
+            "numbered_prefixes": ("XAI_API_KEY", "GROK_API_KEY"),
+            "chat_url": "https://api.x.ai/v1/chat/completions",
+            "discovery_url": "https://api.x.ai/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["grok-4.7", "grok-4.5"],
+            "default_vision": ["grok-4.7", "grok-4.5"],
+            "default_stt": [],
+        },
+        {
+            "id": "MISTRAL",
+            "env_keys": ("MISTRAL_API_KEYS", "MISTRAL_API_KEY"),
+            "numbered_prefixes": ("MISTRAL_API_KEY",),
+            "chat_url": "https://api.mistral.ai/v1/chat/completions",
+            "discovery_url": "https://api.mistral.ai/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["mistral-large-latest", "mistral-small-latest", "mistral-large-4", "codestral-latest"],
+            "default_vision": ["mistral-large-latest", "mistral-small-latest", "mistral-large-4"],
+            "default_stt": [],
+        },
+        {
+            "id": "CEREBRAS",
+            "env_keys": ("CEREBRAS_API_KEYS", "CEREBRAS_API_KEY"),
+            "numbered_prefixes": ("CEREBRAS_API_KEY",),
+            "chat_url": "https://api.cerebras.ai/v1/chat/completions",
+            "discovery_url": "https://api.cerebras.ai/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["llama-3.3-70b", "llama3.1-8b", "qwen-3-32b"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "SAMBANOVA",
+            "env_keys": ("SAMBANOVA_API_KEYS", "SAMBANOVA_API_KEY"),
+            "numbered_prefixes": ("SAMBANOVA_API_KEY",),
+            "chat_url": "https://api.sambanova.ai/v1/chat/completions",
+            "discovery_url": "https://api.sambanova.ai/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["Meta-Llama-3.3-70B-Instruct", "DeepSeek-R1", "Qwen2.5-72B-Instruct"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "NVIDIA_NIM",
+            "env_keys": ("NVIDIA_API_KEYS", "NVIDIA_API_KEY", "NVIDIA_NIM_API_KEY"),
+            "numbered_prefixes": ("NVIDIA_API_KEY",),
+            "chat_url": "https://integrate.api.nvidia.com/v1/chat/completions",
+            "discovery_url": "https://integrate.api.nvidia.com/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-r1"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "TOGETHER",
+            "env_keys": ("TOGETHER_API_KEYS", "TOGETHER_API_KEY"),
+            "numbered_prefixes": ("TOGETHER_API_KEY",),
+            "chat_url": "https://api.together.xyz/v1/chat/completions",
+            "discovery_url": "https://api.together.xyz/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["meta-llama/Llama-3.3-70B-Instruct-Turbo", "deepseek-ai/DeepSeek-R1", "Qwen/Qwen2.5-72B-Instruct-Turbo"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "FIREWORKS",
+            "env_keys": ("FIREWORKS_API_KEYS", "FIREWORKS_API_KEY"),
+            "numbered_prefixes": ("FIREWORKS_API_KEY",),
+            "chat_url": "https://api.fireworks.ai/inference/v1/chat/completions",
+            "discovery_url": "https://api.fireworks.ai/inference/v1/models",
+            "auth_type": "BEARER",
+            "default_text": ["accounts/fireworks/models/llama-v3p3-70b-instruct", "accounts/fireworks/models/deepseek-r1"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "COHERE",
+            "env_keys": ("COHERE_API_KEYS", "COHERE_API_KEY"),
+            "numbered_prefixes": ("COHERE_API_KEY",),
+            "chat_url": "https://api.cohere.com/compatibility/v1/chat/completions",
+            "discovery_url": "https://api.cohere.com/v2/models",
+            "auth_type": "BEARER",
+            "default_text": ["command-a-03-2025", "command-r-plus-08-2024", "command-r-08-2024"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "PERPLEXITY",
+            "env_keys": ("PERPLEXITY_API_KEYS", "PERPLEXITY_API_KEY"),
+            "numbered_prefixes": ("PERPLEXITY_API_KEY",),
+            "chat_url": "https://api.perplexity.ai/chat/completions",
+            "discovery_url": "",
+            "auth_type": "BEARER",
+            "default_text": ["sonar-pro", "sonar", "sonar-reasoning-pro"],
+            "default_vision": [],
+            "default_stt": [],
+        },
+        {
+            "id": "HUGGINGFACE",
+            "env_keys": ("HUGGINGFACE_API_KEYS", "HUGGINGFACE_API_KEY", "HF_TOKEN", "HF_API_KEY"),
+            "numbered_prefixes": ("HUGGINGFACE_API_KEY", "HF_TOKEN"),
+            "chat_url": "https://api-inference.huggingface.co/models",
+            "discovery_url": "https://huggingface.co/api/models?pipeline_tag=text-generation&inference=warm&sort=downloads&direction=-1&limit=15",
+            "auth_type": "BEARER",
+            "default_text": ["Qwen/Qwen2.5-72B-Instruct", "mistralai/Mistral-7B-Instruct-v0.3"],
+            "default_vision": [],
+            "default_stt": [],
         },
     ]
 
@@ -416,9 +556,12 @@ class LiveOmniOrchestrator:
         self.permanently_dead_models: set = set()
         self.temp_broken_until: Dict[str, float] = {}
         self.last_heal_sync: Dict[str, float] = {}
+        self.last_sync_status: Dict[str, Dict[str, Any]] = {}
         self.last_global_sync: float = 0.0
+        self.last_failed_retry: float = 0.0
         self.sync_lock = asyncio.Lock()
         self.http_client: Optional[httpx.AsyncClient] = None
+        self._bg_tasks: Set[asyncio.Task] = set()
         self._load_keys_and_seeds()
 
     @staticmethod
@@ -429,17 +572,36 @@ class LiveOmniOrchestrator:
         u = k.upper()
         return u.startswith("PASTE_") or u.startswith("YOUR_") or "_HERE" in u
 
+    @classmethod
+    def _parse_key_tokens(cls, raw_value: str) -> List[str]:
+        """Splits keys across commas, newlines, semicolons, or whitespace cleanly."""
+        if not raw_value:
+            return []
+        tokens: List[str] = []
+        for part in re.split(r"[\s,;]+", raw_value.strip()):
+            clean = part.strip().strip('"').strip("'")
+            if clean and not cls._is_placeholder(clean) and clean not in tokens:
+                tokens.append(clean)
+        return tokens
+
     def _load_keys_and_seeds(self):
         for spec in self.PROVIDER_SPECS:
             pid = spec["id"]
             collected: List[str] = []
+
+            # 1. Primary comma/newline/space separated env vars (e.g., GEMINI_API_KEYS, GEMINI_API_KEY)
             for env_name in spec["env_keys"]:
-                raw = os.getenv(env_name, "")
-                if raw:
-                    for part in raw.split(","):
-                        clean = part.strip().strip('"').strip("'")
-                        if clean and not self._is_placeholder(clean) and clean not in collected:
-                            collected.append(clean)
+                for token in self._parse_key_tokens(os.getenv(env_name, "")):
+                    if token not in collected:
+                        collected.append(token)
+
+            # 2. Automatic numbered slots (e.g., GEMINI_API_KEY_1 .. GEMINI_API_KEY_10) for easy Render scaling
+            for prefix in spec.get("numbered_prefixes", ()):
+                for idx in range(1, 11):
+                    for token in self._parse_key_tokens(os.getenv(f"{prefix}_{idx}", "")):
+                        if token not in collected:
+                            collected.append(token)
+
             self.api_keys[pid] = collected
             self.models_catalog[f"{pid}_TEXT"] = list(spec["default_text"])
             if spec["default_vision"]:
@@ -453,8 +615,35 @@ class LiveOmniOrchestrator:
         return self.http_client
 
     async def close(self):
+        for task in list(self._bg_tasks):
+            task.cancel()
+        self._bg_tasks.clear()
         if self.http_client is not None and not self.http_client.is_closed:
             await self.http_client.aclose()
+
+    def maybe_trigger_background_sync(self):
+        """Triggers non-blocking live model sync if catalog is stale or an active provider failed sync > 5m ago."""
+        now = time.time()
+        is_global_stale = (now - self.last_global_sync) >= self.AUTO_SYNC_TTL_SEC
+        has_failed_active = any(
+            self.get_usable_keys(s["id"])
+            and s.get("discovery_url")
+            and self.last_sync_status.get(s["id"], {}).get("status") != "LIVE_SYNCED"
+            for s in self.PROVIDER_SPECS
+        )
+        should_retry_failed = has_failed_active and (now - self.last_failed_retry) >= self.FAILED_SYNC_RETRY_SEC
+
+        if not is_global_stale and not should_retry_failed:
+            return
+        if self.sync_lock.locked():
+            return
+
+        if should_retry_failed:
+            self.last_failed_retry = now
+
+        task = asyncio.create_task(self.sync_all_live(force=True))
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
 
     def get_usable_keys(self, pid: str) -> List[str]:
         return [k for k in self.api_keys.get(pid, []) if f"{pid}::{k}" not in self.billing_dead_keys]
@@ -577,11 +766,13 @@ class LiveOmniOrchestrator:
             score += 920
         elif "deepseek-v4-pro" in low:
             score += 890
-        m = re.search(r"(?:gpt|llama|qwen|deepseek|o)[-\s_v]*(\d+)(?:[.p-](\d+))?", low)
+        m = re.search(r"(?:gpt|llama|claude|grok|qwen|mistral|command|deepseek|o)[-\s_v]*(\d+)(?:[.p-](\d+))?", low)
         if m:
             score += min(int(m.group(1)), 20) * 200 + min(int(m.group(2) or 0), 9) * 25
         if any(t in low for t in ("sol", "terra", "astra", "luna")):
             score += 85
+        if any(t in low for t in ("sonnet", "opus", "fable", "pro", "large")):
+            score += 60
         if any(t in low for t in ("preview", "exp")):
             score -= 15
         return score
@@ -594,16 +785,23 @@ class LiveOmniOrchestrator:
             blob = json.dumps({
                 "modalities": raw_obj.get("modalities"),
                 "input_modalities": raw_obj.get("input_modalities"),
+                "capabilities": raw_obj.get("capabilities"),
                 "architecture": raw_obj.get("architecture"),
             }).lower()
-            if "image" in blob:
+            if "image" in blob or '"vision": true' in blob or '"vision":true' in blob:
                 return True
-        if any(t in low for t in ("vision", "-vl", "vl-", "llava", "muse-spark")):
+        if any(t in low for t in ("vision", "-vl", "vl-", "llava", "pixtral", "muse-spark")):
             return True
         if pid == "GROQ":
-            return bool(re.search(r"qwen3\.(?:[89]|\d{2})|qwen[4-9]", low))
+            return bool(re.search(r"qwen3\.(?:[89]|\d{2})|qwen[4-9]|llama-[5-9]", low))
         if pid == "OPENAI":
-            return bool(re.search(r"gpt-[5-9]|gpt-4o|gpt-4\.1", low))
+            return bool(re.search(r"gpt-[5-9]|gpt-4o|gpt-4\.1|omni", low))
+        if pid == "ANTHROPIC":
+            return bool(re.search(r"claude-(?:sonnet|opus|haiku|fable)-[4-9]", low))
+        if pid == "XAI_GROK":
+            return bool(re.search(r"grok-[4-9]", low))
+        if pid == "MISTRAL":
+            return bool(re.search(r"mistral-(?:large|small)-(?:[4-9]|26|latest)", low))
         if pid == "DEEPSEEK":
             return "deepseek-flash" in low or bool(re.search(r"deepseek-v[4-9]", low))
         if pid == "OPENROUTER":
@@ -625,37 +823,114 @@ class LiveOmniOrchestrator:
             healthy.append(m)
         return healthy
 
+    @staticmethod
+    def _extract_error_snippet(body: str) -> str:
+        try:
+            obj = json.loads(body)
+            if isinstance(obj, dict):
+                err = obj.get("error")
+                if isinstance(err, dict) and err.get("message"):
+                    return _redact_secrets(str(err["message"]))[:160]
+                if isinstance(err, str):
+                    return _redact_secrets(err)[:160]
+                if obj.get("message"):
+                    return _redact_secrets(str(obj["message"]))[:160]
+        except Exception:
+            pass
+        return _redact_secrets((body or "").replace("\n", " "))[:160]
+
+    @staticmethod
+    def _build_sync_hint(pid: str, code: int, snippet: str) -> str:
+        low = snippet.lower()
+        if pid == "GEMINI":
+            if code == 403 or "blocked" in low or "android" in low or "referrer" in low:
+                return "Gemini key par Google Cloud Console mein Android App Restriction hata kar Server/None karein."
+            if code == 400 or "api_key_invalid" in low or "api key not valid" in low:
+                return "Render Environment mein GEMINI_API_KEYS ki key valid hai ya extra characters hain check karein."
+            if code == 429:
+                return "Gemini key rate-limited hai; keys 2-5 add karne par auto-rotate hoga."
+        if code in (401, 403):
+            return f"{pid} API key unauthorized/restricted (HTTP {code})."
+        return f"{pid} discovery failed (HTTP {code})."
+
     async def sync_provider_live(self, pid: str, override_key: Optional[str] = None) -> Dict[str, int]:
         spec = self.specs_by_id.get(pid)
-        if not spec or not spec.get("discovery_url"):
+        if not spec:
             return {}
-        key = override_key or self.get_current_key(pid)
-        if not key and pid != "OPENROUTER":
+        if not spec.get("discovery_url"):
+            if self.get_usable_keys(pid):
+                self.last_sync_status[pid] = {
+                    "status": "STATIC_CATALOG",
+                    "http_code": 200,
+                    "updated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                }
             return {}
 
-        url = spec["discovery_url"]
-        headers: Dict[str, str] = {}
-        if spec["auth_type"] in ("GEMINI_HEADER", "GEMINI_QUERY"):
-            headers["x-goog-api-key"] = key
-        elif key:
-            headers["Authorization"] = f"Bearer {key}"
+        candidate_keys = [override_key] if override_key else list(self.get_usable_keys(pid))
+        if not candidate_keys:
+            return {}
 
-        try:
-            resp = await self._ensure_http().get(url, headers=headers, timeout=12.0)
-            if resp.status_code < 200 or resp.status_code >= 300:
-                return {}
-            parsed = resp.json()
-        except Exception as exc:
-            logger.debug(f"Live sync skipped for {pid}: {_redact_secrets(str(exc))}")
+        parsed: Any = None
+        last_code = 0
+        last_snippet = ""
+
+        for key in candidate_keys:
+            if not key:
+                continue
+            url = spec["discovery_url"]
+            headers: Dict[str, str] = {}
+            if spec["auth_type"] in ("GEMINI_HEADER", "GEMINI_QUERY"):
+                headers["x-goog-api-key"] = key
+            elif spec["auth_type"] == "ANTHROPIC_HEADER":
+                headers["x-api-key"] = key
+                headers["anthropic-version"] = "2023-06-01"
+            else:
+                headers["Authorization"] = f"Bearer {key}"
+
+            try:
+                resp = await self._ensure_http().get(url, headers=headers, timeout=12.0)
+                if 200 <= resp.status_code < 300:
+                    parsed = resp.json()
+                    last_code = resp.status_code
+                    break
+                last_code = resp.status_code
+                body = resp.text or ""
+                last_snippet = self._extract_error_snippet(body)
+                if self._is_billing_error(last_code, body):
+                    self.billing_dead_keys.add(f"{pid}::{key}")
+                    self._cycle_key(pid)
+                elif self._is_quota_or_auth(last_code, body):
+                    self.key_cooldown_until[f"{pid}::{key}"] = time.time() + self.SHORT_RPM_COOLDOWN_SEC
+                    self._cycle_key(pid)
+                logger.warning(
+                    f"⚠️ [OMNI-WS AUTO-SYNC] {pid} `/models` failed (HTTP {last_code}) with key ...{key[-4:]}: {last_snippet}"
+                )
+            except Exception as exc:
+                last_code = 0
+                last_snippet = _redact_secrets(str(exc))[:160]
+                logger.warning(f"⚠️ [OMNI-WS AUTO-SYNC] {pid} network error: {last_snippet}")
+
+        if parsed is None:
+            hint = self._build_sync_hint(pid, last_code, last_snippet)
+            self.last_sync_status[pid] = {
+                "status": "SYNC_FAILED_USING_SEEDS",
+                "http_code": last_code,
+                "error": last_snippet,
+                "hint": hint,
+                "updated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            }
+            logger.warning(f"🔎 [SYNC DIAGNOSTIC] {pid}: {hint}")
             return {}
 
         disc_text: List[str] = []
         disc_vision: List[str] = []
         disc_stt: List[str] = []
 
-        if pid == "GEMINI":
+        if pid == "GEMINI" and isinstance(parsed, dict):
             cands = []
             for obj in parsed.get("models", []):
+                if not isinstance(obj, dict):
+                    continue
                 name = str(obj.get("name", "")).removeprefix("models/").strip()
                 low = name.lower()
                 if not low.startswith("gemini-") or low in self.DECOMMISSIONED_MODELS:
@@ -673,9 +948,11 @@ class LiveOmniOrchestrator:
                 key=lambda m: self._score_gemini(m, for_vision=True),
                 reverse=True,
             )[:12]
-        elif pid == "OPENROUTER":
+        elif pid == "OPENROUTER" and isinstance(parsed, dict):
             free_m, prem_m, vis_m = [], [], []
             for obj in parsed.get("data", []):
+                if not isinstance(obj, dict):
+                    continue
                 mid = str(obj.get("id", "")).strip()
                 low = mid.lower()
                 if not mid or low in self.DECOMMISSIONED_MODELS or any(kw in low for kw in self.NON_CHAT_KEYWORDS):
@@ -684,7 +961,7 @@ class LiveOmniOrchestrator:
                     vis_m.append(mid)
                 if low.endswith(":free"):
                     free_m.append(mid)
-                elif any(t in low for t in ("gemini", "gpt-", "deepseek", "claude")):
+                elif any(t in low for t in ("gemini", "gpt-", "deepseek", "claude", "grok")):
                     prem_m.append(mid)
             disc_text = (
                 ["openrouter/auto"]
@@ -692,8 +969,22 @@ class LiveOmniOrchestrator:
                 + sorted(dict.fromkeys(prem_m), key=self._score_generic, reverse=True)[:6]
             )
             disc_vision = sorted(dict.fromkeys(vis_m), key=self._score_generic, reverse=True)[:8]
+        elif pid == "HUGGINGFACE" and isinstance(parsed, list):
+            for obj in parsed:
+                if not isinstance(obj, dict):
+                    continue
+                mid = str(obj.get("id") or obj.get("modelId") or "").strip()
+                low = mid.lower()
+                if not mid or any(kw in low for kw in self.NON_CHAT_KEYWORDS):
+                    continue
+                if any(t in low for t in ("instruct", "chat", "qwen", "llama", "mistral")):
+                    disc_text.append(mid)
+            disc_text = list(dict.fromkeys(disc_text))[:12]
         else:
-            arr = parsed if isinstance(parsed, list) else (parsed.get("data") or parsed.get("models") or [])
+            arr = parsed if isinstance(parsed, list) else (
+                parsed.get("data") or parsed.get("models") or []
+                if isinstance(parsed, dict) else []
+            )
             cands, raw_map = [], {}
             for obj in arr:
                 if not isinstance(obj, dict) or obj.get("active") is False:
@@ -733,8 +1024,17 @@ class LiveOmniOrchestrator:
             summary["vision"] = len(disc_vision)
         if disc_stt:
             cat = f"{pid}_STT"
+            for m in disc_stt:
+                self.permanently_dead_models.discard(f"{cat.lower()}::{m.lower()}")
             self.models_catalog[cat] = disc_stt
             summary["stt"] = len(disc_stt)
+
+        self.last_sync_status[pid] = {
+            "status": "LIVE_SYNCED",
+            "http_code": last_code,
+            "counts": summary,
+            "updated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
         return summary
 
     async def sync_all_live(self, force: bool = False) -> Dict[str, Any]:
@@ -747,13 +1047,13 @@ class LiveOmniOrchestrator:
             summary: Dict[str, Any] = {}
             for spec in self.PROVIDER_SPECS:
                 pid = spec["id"]
-                if not self.get_usable_keys(pid) and pid != "OPENROUTER":
+                if not self.get_usable_keys(pid):
                     continue
                 res = await self.sync_provider_live(pid)
                 if res:
                     summary[pid] = res
             self.last_global_sync = time.time()
-            logger.info(f"✅ [OMNI-WS AUTO-UPDATER Mark 54.0] Active providers synced: {summary}")
+            logger.info(f"✅ [OMNI-WS UNIVERSAL AUTO-UPDATER Mark 54.1] Active providers synced: {summary}")
             return summary
 
     async def _heal_model(self, pid: str, category: str, model_id: str, key: str, code: int, err_text: str):
@@ -767,7 +1067,7 @@ class LiveOmniOrchestrator:
             await self.sync_provider_live(pid, override_key=key)
 
     # --------------------------------------------------------------------------
-    # 🎙️ ASYNC WHISPER STT FAILOVER (verbose_json + Hinglish Prompt + Drift Rescue)
+    # 🎙️ ASYNC WHISPER STT FAILOVER (verbose_json + Hinglish Prompt + Drift Rescue + Auto-Heal)
     # --------------------------------------------------------------------------
     @staticmethod
     def _extract_verbose_whisper_fields(res_obj: Any) -> Tuple[str, str, List[Any]]:
@@ -797,6 +1097,8 @@ class LiveOmniOrchestrator:
     ) -> Tuple[str, str]:
         if not wav_bytes or len(wav_bytes) < 100:
             return "", "NONE"
+
+        self.maybe_trigger_background_sync()
 
         for pid in ("GROQ", "OPENAI"):
             if not self.get_usable_keys(pid):
@@ -862,6 +1164,9 @@ class LiveOmniOrchestrator:
                                     self.billing_dead_keys.add(f"{pid}::{key}")
                                     self._cycle_key(pid)
                                     continue
+                                if self._is_model_failure(code, body):
+                                    await self._heal_model(pid, category, model_id, key, code, body)
+                                    break
                                 if self._is_quota_or_auth(code, body):
                                     self.key_cooldown_until[f"{pid}::{key}"] = time.time() + self.SHORT_RPM_COOLDOWN_SEC
                                     self._cycle_key(pid)
@@ -902,6 +1207,9 @@ class LiveOmniOrchestrator:
                             self.billing_dead_keys.add(f"{pid}::{key}")
                             self._cycle_key(pid)
                             continue
+                        if self._is_model_failure(code, err_text):
+                            await self._heal_model(pid, category, model_id, key, code, err_text)
+                            break
                         if self._is_quota_or_auth(code, err_text):
                             self.key_cooldown_until[f"{pid}::{key}"] = time.time() + self.SHORT_RPM_COOLDOWN_SEC
                             self._cycle_key(pid)
@@ -910,7 +1218,7 @@ class LiveOmniOrchestrator:
         return "", "NONE"
 
     # --------------------------------------------------------------------------
-    # 🧠 ASYNC TEXT & DUAL-VIEW VISION COMPLETION (x-goog-api-key Header Safe)
+    # 🧠 UNIVERSAL 16-PROVIDER ASYNC TEXT & DUAL-VIEW VISION COMPLETION
     # --------------------------------------------------------------------------
     async def generate_response(
         self,
@@ -921,6 +1229,8 @@ class LiveOmniOrchestrator:
         max_tokens: int = 450,
         temperature: float = 0.65,
     ) -> Tuple[Optional[str], str, str]:
+        self.maybe_trigger_background_sync()
+
         has_images = bool(image_data_urls)
         norm_imgs: List[str] = []
         if has_images:
@@ -986,10 +1296,75 @@ class LiveOmniOrchestrator:
                                     return txt, pid, model_id
                                 break
                             code, body = resp.status_code, resp.text or ""
-                        else:
-                            # 2. OpenAI-Compatible / AsyncGroq Path
+
+                        # 2. Anthropic Claude Native Messages Path (Text + Dual-View Vision)
+                        elif pid == "ANTHROPIC":
+                            headers = {
+                                "x-api-key": key,
+                                "anthropic-version": "2023-06-01",
+                                "Content-Type": "application/json",
+                            }
+                            anth_msgs = [m for m in base_msgs if m["role"] != "system"]
                             if has_images:
-                                blocks: List[dict] = [{"type": "text", "text": user_prompt}]
+                                blocks: List[dict] = []
+                                for data_url in norm_imgs:
+                                    if not data_url.startswith(("http://", "https://")):
+                                        raw_b64 = data_url.split("base64,", 1)[-1]
+                                        blocks.append({
+                                            "type": "image",
+                                            "source": {"type": "base64", "media_type": "image/jpeg", "data": raw_b64},
+                                        })
+                                blocks.append({"type": "text", "text": user_prompt})
+                                anth_msgs.append({"role": "user", "content": blocks})
+                            else:
+                                anth_msgs.append({"role": "user", "content": user_prompt})
+                            resp = await self._ensure_http().post(
+                                spec["chat_url"],
+                                headers=headers,
+                                json={
+                                    "model": model_id,
+                                    "max_tokens": max_tokens,
+                                    "temperature": temperature,
+                                    "system": system_prompt,
+                                    "messages": anth_msgs,
+                                },
+                            )
+                            if 200 <= resp.status_code < 300:
+                                content_arr = resp.json().get("content") or []
+                                txt = str((content_arr[0].get("text") if content_arr else "") or "").strip()
+                                if txt:
+                                    return txt, pid, model_id
+                                break
+                            code, body = resp.status_code, resp.text or ""
+
+                        # 3. HuggingFace Inference Path (Text-Only)
+                        elif pid == "HUGGINGFACE":
+                            url = f"{spec['chat_url']}/{model_id}"
+                            combined = f"<s>[INST] System: {system_prompt}\nUser: {user_prompt} [/INST]"
+                            resp = await self._ensure_http().post(
+                                url,
+                                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                                json={
+                                    "inputs": combined,
+                                    "parameters": {
+                                        "max_new_tokens": max_tokens,
+                                        "return_full_text": False,
+                                        "temperature": temperature,
+                                    },
+                                },
+                            )
+                            if 200 <= resp.status_code < 300:
+                                parsed_hf = resp.json()
+                                txt = str((parsed_hf[0].get("generated_text") if isinstance(parsed_hf, list) and parsed_hf else "") or "").strip()
+                                if txt:
+                                    return txt, pid, model_id
+                                break
+                            code, body = resp.status_code, resp.text or ""
+
+                        # 4. OpenAI-Compatible / AsyncGroq Universal Path (Groq, DeepSeek, OpenRouter, OpenAI, xAI, Mistral, Cerebras, SambaNova, Nvidia, Together, Fireworks, Cohere, Perplexity)
+                        else:
+                            if has_images:
+                                blocks = [{"type": "text", "text": user_prompt}]
                                 for img_u in norm_imgs:
                                     blocks.append({"type": "image_url", "image_url": {"url": img_u}})
                                 req_msgs = base_msgs + [{"role": "user", "content": blocks}]
@@ -1102,12 +1477,14 @@ class LiveOmniOrchestrator:
 
     def get_telemetry(self) -> Dict[str, Any]:
         return {
-            "version": "Mark 54.0 Live Omni-Engine",
+            "version": "Mark 54.1 Universal Live Omni-Engine",
+            "supported_operators_count": len(self.PROVIDER_SPECS),
             "last_global_sync_epoch": self.last_global_sync,
             "vad_rms_threshold": VAD_RMS_THRESHOLD,
             "active_providers": {
                 spec["id"]: {
                     "usable_keys": len(self.get_usable_keys(spec["id"])),
+                    "sync_status": self.last_sync_status.get(spec["id"], {"status": "PENDING"}),
                     "text_models": self.get_healthy_models(f"{spec['id']}_TEXT")[:4],
                     "vision_models": self.get_healthy_models(f"{spec['id']}_VISION")[:3],
                     "stt_models": self.get_healthy_models(f"{spec['id']}_STT")[:2],
@@ -1319,9 +1696,10 @@ async def _background_model_sync_loop():
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    active_list = [s["id"] for s in omni_engine.PROVIDER_SPECS if omni_engine.get_usable_keys(s["id"])]
     logger.info(
-        f"🚀 Saarthi Live Omni-Engine (Render 5 • Mark 54.0 • AR PATEL STUDIO) booting up... "
-        f"(AuthEnabled={AUTH_ENABLED}, VectorLinked={bool(VECTOR_SERVER_URL)}, RMSGate={VAD_RMS_THRESHOLD})"
+        f"🚀 Saarthi Live Omni-Engine (Render 5 • Mark 54.1 • AR PATEL STUDIO) booting up... "
+        f"(AuthEnabled={AUTH_ENABLED}, VectorLinked={bool(VECTOR_SERVER_URL)}, RMSGate={VAD_RMS_THRESHOLD}, ActiveKeys={active_list})"
     )
     if not AUTH_ENABLED:
         logger.warning("⚠️ No SAARTHI_API_KEY / ROUTER_API_KEY configured — running in open dev mode!")
@@ -1338,8 +1716,8 @@ async def lifespan(_app: FastAPI):
 # FastAPI App Initialization
 app = FastAPI(
     title="Saarthi Live Omni-Engine",
-    description="Real-Time WebSocket Audio Streaming, Whisper STT & Multimodal AGI Server — AR PATEL STUDIO",
-    version="54.0.0",
+    description="Real-Time WebSocket Audio Streaming, Whisper STT & Universal 16-Provider Multimodal AGI Server — AR PATEL STUDIO",
+    version="54.1.0",
     lifespan=lifespan,
 )
 
@@ -1409,7 +1787,7 @@ async def root():
     return {
         "status": "Supreme Mainframe is Online.",
         "service": "WebSocket Audio Streaming API",
-        "version": "54.0.0",
+        "version": "54.1.0",
         "active_clients": len(manager.active_connections),
         "uptime_sec": int(time.time() - START_TIME),
     }
@@ -1420,7 +1798,7 @@ async def health_check():
     return {
         "status": "ok",
         "service": "Saarthi Live Omni-Engine",
-        "version": "54.0.0",
+        "version": "54.1.0",
         "uptime_sec": int(time.time() - START_TIME),
         "active_clients": len(manager.active_connections),
         "auth_enabled": AUTH_ENABLED,
