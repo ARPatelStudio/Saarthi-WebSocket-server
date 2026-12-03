@@ -1,21 +1,23 @@
 # ==============================================================================
-# 🎙️👁️⚡ SAARTHI LIVE OMNI-ENGINE (RENDER 5 — Mark 53.2 • 01 Dec 2026)
+# 🎙️👁️⚡ SAARTHI LIVE OMNI-ENGINE (RENDER 5 — Mark 54.0 • 03 Dec 2026)
 # Dedicated Real-Time WebSocket Audio Streaming, Whisper STT, Vision & AGI Server
 # Developed By: AR PATEL STUDIO & ARK PATEL STUDIO (Amit Patel — India)
 #
-# 🛡️ ZERO-DELETION PRODUCTION UPGRADE:
+# 🛡️ ZERO-DELETION PRODUCTION UPGRADE (100% Mark 53.2 Preserved + Audited Fixes):
 # 1. Preserves 100% original contracts:
-#    - `GET /` ("Supreme Mainframe is Online." + "WebSocket Audio Streaming API")
-#    - `ConnectionManager` (`connect`, `disconnect`, `send_json`, `manager`)
+#    - `GET/HEAD /` ("Supreme Mainframe is Online." + "WebSocket Audio Streaming API")
+#    - `ConnectionManager` (`connect`, `disconnect`, `send_json`, `broadcast_json`, `manager`)
 #    - `/ws/live_chat` (`heartbeat` -> `heartbeat_ack`, `init` -> `system`,
-#      `audio_stream` -> `ai_response`, `text_command` -> `ai_response`).
-# 2. Replaces mock audio/text stubs with real 16kHz PCM VAD + Direct WAV detection,
-#    Groq/OpenAI Whisper STT failover, `transcription_update` + `abort_generation`,
-#    5-Provider Self-Healing Async LLM (Groq -> Gemini -> DeepSeek -> OpenRouter -> OpenAI),
-#    and E.D.I.T.H. Dual-View Vision (`image_data` + `focused_image_data`).
-# 3. Zero-Leak Security & Log Hygiene: Official `x-goog-api-key` Header Auth for Gemini,
-#    silenced `httpx`/`httpcore`/`urllib3` INFO logs, `_redact_secrets()`, constant-time
-#    `hmac.compare_digest` auth, spec-compliant CORS, & Render `HEAD`/`/health` probes.
+#      `audio_stream` -> `transcription_update` + `ai_response`, `text_command` -> `ai_response`).
+# 2. True Non-Blocking Cancellable Turn Tasks (`asyncio.Task`):
+#    - Unblocks WebSocket receive loop during STT/LLM execution so Android `abort_generation`
+#      and `heartbeat` frames are processed immediately and cancel in-flight LLM calls cleanly.
+# 3. Pre-STT Dual Peak + 16kHz PCM RMS Silence Gate (`get_rms_amplitude`) + Whisper Mark 54.0:
+#    - `verbose_json` (`no_speech_prob` + `avg_logprob`), `temperature=0.0`, clean Hinglish
+#      `WHISPER_VOCAB_PROMPT`, `"Thank you."` silence drop, Unicode foreign-script detection
+#      (Korean/CJK/Cyrillic/Arabic/Urdu/Spanish `¿`/`¡`), and 1-shot `language="hi"` rescue.
+# 4. GA-First Gemini 2.5 Flash Priority + HTTP 429-Safe Guard (100% Parity with Android Mark 31.9)
+#    + Official `x-goog-api-key` Header Auth & Zero-Leak Logging Hygiene.
 # ==============================================================================
 
 import os
@@ -23,6 +25,7 @@ import re
 import io
 import hmac
 import json
+import math
 import time
 import wave
 import struct
@@ -75,12 +78,15 @@ AUTH_ENABLED = bool(VALID_AUTH_KEYS)
 VECTOR_SERVER_URL = (os.getenv("VECTOR_SERVER_URL") or "").strip().rstrip("/")
 SAARTHI_CORE_URL = (os.getenv("SAARTHI_CORE_URL") or "").strip().rstrip("/")
 
-# Real-Time Audio / VAD / Vision Tuning Constants
+# Real-Time Audio / Dual Peak+RMS VAD / Vision Tuning Constants
 VAD_AMPLITUDE_THRESHOLD = int(os.getenv("VAD_AMPLITUDE_THRESHOLD", "1500"))
+VAD_RMS_THRESHOLD = float(os.getenv("VAD_RMS_THRESHOLD", "240.0"))
+VAD_MIN_SPEECH_CHUNKS = int(os.getenv("VAD_MIN_SPEECH_CHUNKS", "2"))
 VAD_SILENCE_SEC = float(os.getenv("VAD_SILENCE_SEC", "1.5"))
 VAD_SAMPLE_RATE = int(os.getenv("VAD_SAMPLE_RATE", "16000"))
 VAD_MIN_AUDIO_BYTES = VAD_SAMPLE_RATE  # ~0.5s of 16-bit mono PCM
 VAD_MAX_AUDIO_BYTES = VAD_SAMPLE_RATE * 2 * 20  # 20s hard safety cap
+LOCAL_ABORT_GRACE_SEC = float(os.getenv("LOCAL_ABORT_GRACE_SEC", "0.18"))
 MAX_IMAGE_B64_CHARS = 6_000_000
 LLM_CALL_TIMEOUT = 22.0
 
@@ -88,6 +94,37 @@ RATE_LIMIT_WINDOW = 60
 RATE_LIMIT_MAX_REQUESTS = 60
 RATE_LIMIT_EXEMPT_PATHS = {"/", "/health"}
 _request_log = defaultdict(deque)
+
+# Clean vocabulary-only Whisper conditioning (synced with Android WhisperEngine Mark 33.2)
+WHISPER_VOCAB_PROMPT = (
+    "Jarvis, Saarthi, Amit, photo khicho, photo capture karo, selfie lo, "
+    "video recording shuru karo, voice recording shuru karo, recording band karo, "
+    "camera kholo, torch on, torch off, mausam, location, address, avatar, "
+    "WhatsApp, YouTube, reminder, alarm, Indore."
+)
+
+WHISPER_HALLUCINATIONS = {
+    "thank you", "thank you.", "thank you!", "thank you very much", "thank you very much.",
+    "thanks", "thanks.", "thanks for watching", "thanks for watching.", "thanks for watching!",
+    "thank you for watching", "thank you for watching.",
+    "subtitles by", "amara.org", "please subscribe", "like and subscribe", "subscribe",
+    "you", "you.", "bye", "bye.", "okay", "okay.", "ok", "ok.", "uh", "um", "hmm", "mbc",
+    "♪", "。", ".", "..", "...",
+    "धन्यवाद", "धन्यवाद।", "सब्सक्राइब करें",
+}
+
+IMPLAUSIBLE_STT_LANGUAGES = {
+    "korean", "spanish", "japanese", "chinese", "mandarin", "cantonese",
+    "russian", "ukrainian", "arabic", "persian", "urdu", "turkish",
+    "french", "german", "italian", "portuguese", "dutch", "polish",
+    "vietnamese", "thai", "indonesian", "malay", "greek", "hebrew",
+    "swedish", "norwegian", "danish", "finnish", "czech", "romanian",
+    "hungarian", "catalan", "croatian", "serbian", "slovak", "bulgarian",
+    "icelandic", "welsh", "latin", "nynorsk", "maori", "maltese",
+    "shona", "somali", "faroese", "basque", "luxembourgish",
+    "hawaiian", "yiddish", "tagalog", "afrikaans", "galician",
+    "breton", "occitan", "swahili", "yoruba", "hausa", "javanese",
+}
 
 
 def _redact_secrets(text: str) -> str:
@@ -114,13 +151,13 @@ def _create_async_http_client() -> httpx.AsyncClient:
             timeout=httpx.Timeout(LLM_CALL_TIMEOUT, connect=10.0),
             http2=True,
             follow_redirects=True,
-            headers={"User-Agent": "Saarthi-Live-Omni-Engine/53.2"},
+            headers={"User-Agent": "Saarthi-Live-Omni-Engine/54.0"},
         )
     except Exception:
         return httpx.AsyncClient(
             timeout=httpx.Timeout(LLM_CALL_TIMEOUT, connect=10.0),
             follow_redirects=True,
-            headers={"User-Agent": "Saarthi-Live-Omni-Engine/53.2"},
+            headers={"User-Agent": "Saarthi-Live-Omni-Engine/54.0"},
         )
 
 
@@ -153,10 +190,111 @@ def _sanitize_spoken_reply(raw_text: str) -> str:
     return re.sub(r"\s+", " ", clean).strip()
 
 
+def _is_foreign_script_noise(text: str) -> bool:
+    """Detects Hangul, CJK, Kana, Cyrillic, Arabic/Urdu, Thai, Greek, Hebrew, or Spanish inverted punctuation."""
+    if not text:
+        return False
+    if "¿" in text or "¡" in text:
+        return True
+    for ch in text:
+        cp = ord(ch)
+        if (
+            (0x1100 <= cp <= 0x11FF)      # Hangul Jamo
+            or (0x3130 <= cp <= 0x318F)   # Hangul Compatibility Jamo
+            or (0xAC00 <= cp <= 0xD7AF)   # Hangul Syllables (Korean)
+            or (0x3040 <= cp <= 0x30FF)   # Hiragana / Katakana
+            or (0x4E00 <= cp <= 0x9FFF)   # CJK Unified Ideographs
+            or (0x0400 <= cp <= 0x04FF)   # Cyrillic
+            or (0x0600 <= cp <= 0x06FF)   # Arabic / Urdu / Persian
+            or (0x0750 <= cp <= 0x077F)   # Arabic Supplement
+            or (0xFB50 <= cp <= 0xFDFF)   # Arabic Presentation Forms-A
+            or (0xFE70 <= cp <= 0xFEFF)   # Arabic Presentation Forms-B
+            or (0x0E00 <= cp <= 0x0E7F)   # Thai
+            or (0x0370 <= cp <= 0x03FF)   # Greek
+            or (0x0590 <= cp <= 0x05FF)   # Hebrew
+        ):
+            return True
+    return False
+
+
+def _is_verbose_silence_hallucination(segments: Optional[List[Any]], raw_text: str) -> bool:
+    """Filters known Whisper silence phrases and high no_speech_prob / low avg_logprob artifacts."""
+    trimmed = (raw_text or "").strip()
+    if len(trimmed) <= 1:
+        return True
+    low = trimmed.lower()
+    stripped = low.rstrip(".!?, ")
+    if low in WHISPER_HALLUCINATIONS or stripped in WHISPER_HALLUCINATIONS:
+        return True
+
+    if not segments:
+        return False
+
+    no_speech_vals: List[float] = []
+    logprob_vals: List[float] = []
+    for seg in segments:
+        if isinstance(seg, dict):
+            nsp = seg.get("no_speech_prob")
+            alp = seg.get("avg_logprob")
+        else:
+            nsp = getattr(seg, "no_speech_prob", None)
+            alp = getattr(seg, "avg_logprob", None)
+        if nsp is not None:
+            no_speech_vals.append(float(nsp))
+        if alp is not None:
+            logprob_vals.append(float(alp))
+
+    if not no_speech_vals:
+        return False
+
+    avg_no_speech = sum(no_speech_vals) / len(no_speech_vals)
+    avg_logprob = (sum(logprob_vals) / len(logprob_vals)) if logprob_vals else 0.0
+
+    if avg_no_speech >= 0.78 and len(low) <= 32:
+        return True
+    if logprob_vals and avg_no_speech >= 0.58 and avg_logprob <= -1.35:
+        return True
+    return False
+
+
+def _sanitize_transcript(raw_text: str) -> str:
+    """Drops residual foreign-script/prompt-echo hallucinations and normalizes common Hinglish slips."""
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        return ""
+    if _is_foreign_script_noise(cleaned):
+        return ""
+    if cleaned.lower() == WHISPER_VOCAB_PROMPT.lower():
+        return ""
+
+    low = cleaned.lower()
+    stripped = low.rstrip(".!?, ")
+    if (
+        len(stripped) <= 1
+        or low in WHISPER_HALLUCINATIONS
+        or stripped in WHISPER_HALLUCINATIONS
+        or "audio ko exactly" in low
+        or "transcribe karo" in low
+    ):
+        return ""
+
+    cleaned = re.sub(r"(?i)\bopen\s+aftar\b", "Open avatar", cleaned)
+    cleaned = re.sub(r"(?i)\bactivate\s+life\s+avatar\b", "Activate live avatar", cleaned)
+    cleaned = re.sub(r"(?i)\bdeactivate\s+life\s+avatar\b", "Deactivate live avatar", cleaned)
+    cleaned = re.sub(r"(?i)\blocation\s+trek\b", "location track", cleaned)
+    cleaned = re.sub(r"(?i)\bmoosem\b", "mausam", cleaned)
+    cleaned = re.sub(r"(?i)\b(?:photo|foto)\s+(?:kecho|khecho|kicho|kheech|kech)\b", "photo khicho", cleaned)
+    cleaned = re.sub(r"(?i)\bphoto\s+capture\s+करो\b", "photo capture karo", cleaned)
+    cleaned = re.sub(r"(?i)\bvideo\s+record(?:ing)?\s+करो\b", "video recording shuru karo", cleaned)
+    cleaned = re.sub(r"(?i)\bvoice\s+record(?:ing)?\s+करो\b", "voice recording shuru karo", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 # ==============================================================================
-# 🧠🎙️👁️ SELF-HEALING ASYNC LIVE OMNI ORCHESTRATOR (Mark 53.2 — 01 Dec 2026)
-# - Whisper STT Failover (Groq Whisper Turbo / v3 -> OpenAI Whisper)
-# - 5-Provider Async Text & Dual-View Vision Failover with Live `/models` Sync
+# 🧠🎙️👁️ SELF-HEALING ASYNC LIVE OMNI ORCHESTRATOR (Mark 54.0 — 03 Dec 2026)
+# - Whisper STT Failover (Groq Whisper Turbo / v3 -> OpenAI Whisper) with
+#   verbose_json + Hinglish Vocab Conditioning + Korean/Spanish/Urdu Auto-Rescue
+# - 5-Provider Async Text & Dual-View Vision Failover with GA-First Gemini 2.5 Flash
 # - Official `x-goog-api-key` Header Auth for Gemini + Pendulum Key Rotation
 # ==============================================================================
 class LiveOmniOrchestrator:
@@ -189,6 +327,12 @@ class LiveOmniOrchestrator:
         "claude-3-5-sonnet-latest",
     }
 
+    DEPRIORITIZED_GEMINI_TOKENS = (
+        "argon", "carbon", "neon", "hydrogen",
+        "gemini-4", "gemini-3.8", "gemini-3.6",
+        "exp", "experimental", "thinking-exp",
+    )
+
     NON_CHAT_KEYWORDS = (
         "embedding", "embed", "whisper", "tts", "audio", "speech", "transcribe",
         "orpheus", "canopylabs", "playai", "kokoro", "prompt-guard", "safeguard",
@@ -214,8 +358,19 @@ class LiveOmniOrchestrator:
             "chat_url": "https://generativelanguage.googleapis.com/v1beta/models",
             "discovery_url": "https://generativelanguage.googleapis.com/v1beta/models",
             "auth_type": "GEMINI_HEADER",
-            "default_text": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"],
-            "default_vision": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"],
+            "default_text": [
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite",
+                "gemini-2.5-pro",
+                "gemini-2.0-flash",
+                "gemini-3.5-flash-lite",
+            ],
+            "default_vision": [
+                "gemini-2.5-flash",
+                "gemini-2.5-pro",
+                "gemini-2.5-flash-lite",
+                "gemini-2.0-flash",
+            ],
             "default_stt": [],
         },
         {
@@ -234,8 +389,8 @@ class LiveOmniOrchestrator:
             "chat_url": "https://openrouter.ai/api/v1/chat/completions",
             "discovery_url": "https://openrouter.ai/api/v1/models",
             "auth_type": "BEARER",
-            "default_text": ["openrouter/auto", "google/gemini-3.6-flash", "deepseek/deepseek-flash", "openai/gpt-6.2-sol"],
-            "default_vision": ["google/gemini-3.6-flash", "openai/gpt-6.2-sol"],
+            "default_text": ["openrouter/auto", "google/gemini-2.5-flash", "deepseek/deepseek-flash", "openai/gpt-6.2-sol"],
+            "default_vision": ["google/gemini-2.5-flash", "openai/gpt-6.2-sol"],
             "default_stt": [],
         },
         {
@@ -350,6 +505,8 @@ class LiveOmniOrchestrator:
     def _is_billing_error(code: int, text: str) -> bool:
         if code == 402:
             return True
+        if code == 429:
+            return False
         low = (text or "").lower()
         return any(k in low for k in (
             "payment required", "insufficient balance", "credit balance is too low",
@@ -378,22 +535,35 @@ class LiveOmniOrchestrator:
             "unsupported model", "invalid model", "model is not supported", "limit: 0"
         ))
 
-    @staticmethod
-    def _score_gemini(model_id: str) -> int:
-        low = model_id.lower()
-        score = 0
-        m = re.search(r"gemini-(\d+)(?:\.(\d+))?", low)
-        if m:
-            score += int(m.group(1)) * 1000 + int(m.group(2) or 0) * 100
-        if "flash" in low and "lite" not in low:
-            score += 80
-        elif "flash-lite" in low:
-            score += 65
-        elif "pro" in low:
-            score += 55
-        if any(t in low for t in ("hydrogen", "alpha", "exp", "preview")):
-            score -= 1500
-        return score
+    @classmethod
+    def _score_gemini(cls, model_id: str, for_vision: bool = False) -> int:
+        """Deterministic GA-First Gemini scorer matching Android LLMOrchestratorEngine Mark 31.9."""
+        low = model_id.lower().removeprefix("models/")
+        if any(tok in low for tok in cls.DEPRIORITIZED_GEMINI_TOKENS):
+            return -500
+        if low == "gemini-2.5-flash":
+            return 1000
+        if low.startswith("gemini-2.5-flash-lite"):
+            return 920 if for_vision else 960
+        if low.startswith("gemini-2.5-flash") and "preview" not in low:
+            return 940
+        if low == "gemini-2.5-pro":
+            return 950 if for_vision else 910
+        if low == "gemini-2.0-flash":
+            return 880
+        if low.startswith("gemini-2.0-flash-lite"):
+            return 840
+        if low.startswith("gemini-2.5"):
+            return 800
+        if low.startswith("gemini-2.0"):
+            return 750
+        if "flash" in low and "preview" not in low:
+            return 650
+        if "pro" in low and "preview" not in low:
+            return 600
+        if "preview" in low:
+            return 200
+        return 100
 
     @staticmethod
     def _score_generic(model_id: str) -> int:
@@ -496,9 +666,13 @@ class LiveOmniOrchestrator:
                     continue
                 if "generateContent" in (obj.get("supportedGenerationMethods") or []):
                     cands.append(name)
-            ranked = sorted(dict.fromkeys(cands), key=self._score_gemini, reverse=True)
-            disc_text = ranked[:15]
-            disc_vision = [m for m in ranked if "thinking" not in m.lower()][:12]
+            distinct_cands = list(dict.fromkeys(cands))
+            disc_text = sorted(distinct_cands, key=lambda m: self._score_gemini(m, for_vision=False), reverse=True)[:15]
+            disc_vision = sorted(
+                [m for m in distinct_cands if "thinking" not in m.lower()],
+                key=lambda m: self._score_gemini(m, for_vision=True),
+                reverse=True,
+            )[:12]
         elif pid == "OPENROUTER":
             free_m, prem_m, vis_m = [], [], []
             for obj in parsed.get("data", []):
@@ -579,7 +753,7 @@ class LiveOmniOrchestrator:
                 if res:
                     summary[pid] = res
             self.last_global_sync = time.time()
-            logger.info(f"✅ [OMNI-WS AUTO-UPDATER Mark 53.2] Active providers synced: {summary}")
+            logger.info(f"✅ [OMNI-WS AUTO-UPDATER Mark 54.0] Active providers synced: {summary}")
             return summary
 
     async def _heal_model(self, pid: str, category: str, model_id: str, key: str, code: int, err_text: str):
@@ -593,9 +767,34 @@ class LiveOmniOrchestrator:
             await self.sync_provider_live(pid, override_key=key)
 
     # --------------------------------------------------------------------------
-    # 🎙️ ASYNC WHISPER STT FAILOVER (Groq Whisper Turbo / v3 -> OpenAI Whisper)
+    # 🎙️ ASYNC WHISPER STT FAILOVER (verbose_json + Hinglish Prompt + Drift Rescue)
     # --------------------------------------------------------------------------
-    async def transcribe_wav(self, wav_bytes: bytes) -> Tuple[str, str]:
+    @staticmethod
+    def _extract_verbose_whisper_fields(res_obj: Any) -> Tuple[str, str, List[Any]]:
+        if isinstance(res_obj, dict):
+            return (
+                str(res_obj.get("text") or "").strip(),
+                str(res_obj.get("language") or "unknown").strip(),
+                list(res_obj.get("segments") or []),
+            )
+        if hasattr(res_obj, "model_dump"):
+            dumped = res_obj.model_dump()
+            return (
+                str(dumped.get("text") or "").strip(),
+                str(dumped.get("language") or "unknown").strip(),
+                list(dumped.get("segments") or []),
+            )
+        return (
+            str(getattr(res_obj, "text", "") or "").strip(),
+            str(getattr(res_obj, "language", "unknown") or "unknown").strip(),
+            list(getattr(res_obj, "segments", None) or []),
+        )
+
+    async def transcribe_wav(
+        self,
+        wav_bytes: bytes,
+        forced_language: Optional[str] = None,
+    ) -> Tuple[str, str]:
         if not wav_bytes or len(wav_bytes) < 100:
             return "", "NONE"
 
@@ -611,49 +810,90 @@ class LiveOmniOrchestrator:
                     if not key:
                         break
                     try:
+                        raw_text = ""
+                        detected_lang = "unknown"
+                        segments: List[Any] = []
+
                         if pid == "GROQ" and AsyncGroq is not None:
+                            create_kwargs: Dict[str, Any] = {
+                                "file": ("audio.wav", wav_bytes, "audio/wav"),
+                                "model": model_id,
+                                "response_format": "verbose_json",
+                                "temperature": 0.0,
+                                "prompt": WHISPER_VOCAB_PROMPT,
+                            }
+                            if forced_language:
+                                create_kwargs["language"] = forced_language
+
                             async with AsyncGroq(api_key=key) as groq_client:
                                 res = await asyncio.wait_for(
-                                    groq_client.audio.transcriptions.create(
-                                        file=("audio.wav", wav_bytes, "audio/wav"),
-                                        model=model_id,
-                                        response_format="json",
-                                    ),
+                                    groq_client.audio.transcriptions.create(**create_kwargs),
                                     timeout=LLM_CALL_TIMEOUT,
                                 )
-                            txt = (getattr(res, "text", "") or "").strip()
-                            if txt:
-                                return txt, f"{pid}/{model_id}"
-                            break
+                            raw_text, detected_lang, segments = self._extract_verbose_whisper_fields(res)
+                        else:
+                            # REST Multipart fallback (OpenAI Whisper or Groq HTTP fallback)
+                            stt_url = (
+                                "https://api.groq.com/openai/v1/audio/transcriptions"
+                                if pid == "GROQ"
+                                else "https://api.openai.com/v1/audio/transcriptions"
+                            )
+                            form_data: Dict[str, str] = {
+                                "model": model_id,
+                                "response_format": "verbose_json",
+                                "temperature": "0",
+                                "prompt": WHISPER_VOCAB_PROMPT,
+                            }
+                            if forced_language:
+                                form_data["language"] = forced_language
 
-                        # REST Multipart fallback (OpenAI Whisper or Groq HTTP fallback)
-                        stt_url = (
-                            "https://api.groq.com/openai/v1/audio/transcriptions"
-                            if pid == "GROQ"
-                            else "https://api.openai.com/v1/audio/transcriptions"
-                        )
-                        resp = await self._ensure_http().post(
-                            stt_url,
-                            headers={"Authorization": f"Bearer {key}"},
-                            data={"model": model_id, "response_format": "json"},
-                            files={"file": ("audio.wav", wav_bytes, "audio/wav")},
-                            timeout=LLM_CALL_TIMEOUT,
-                        )
-                        if 200 <= resp.status_code < 300:
-                            txt = str(resp.json().get("text") or "").strip()
-                            if txt:
-                                return txt, f"{pid}/{model_id}"
-                            break
-                        code, body = resp.status_code, resp.text or ""
-                        if self._is_billing_error(code, body):
-                            self.billing_dead_keys.add(f"{pid}::{key}")
-                            self._cycle_key(pid)
-                            continue
-                        if self._is_quota_or_auth(code, body):
-                            self.key_cooldown_until[f"{pid}::{key}"] = time.time() + self.SHORT_RPM_COOLDOWN_SEC
-                            self._cycle_key(pid)
-                            continue
-                        break
+                            resp = await self._ensure_http().post(
+                                stt_url,
+                                headers={"Authorization": f"Bearer {key}"},
+                                data=form_data,
+                                files={"file": ("audio.wav", wav_bytes, "audio/wav")},
+                                timeout=LLM_CALL_TIMEOUT,
+                            )
+                            if 200 <= resp.status_code < 300:
+                                raw_text, detected_lang, segments = self._extract_verbose_whisper_fields(resp.json())
+                            else:
+                                code, body = resp.status_code, resp.text or ""
+                                if self._is_billing_error(code, body):
+                                    self.billing_dead_keys.add(f"{pid}::{key}")
+                                    self._cycle_key(pid)
+                                    continue
+                                if self._is_quota_or_auth(code, body):
+                                    self.key_cooldown_until[f"{pid}::{key}"] = time.time() + self.SHORT_RPM_COOLDOWN_SEC
+                                    self._cycle_key(pid)
+                                    continue
+                                break
+
+                        if not raw_text:
+                            return "", "FILTERED_EMPTY"
+
+                        # Guard 1: Foreign-language/script drift -> 1-shot Hindi rescue retry
+                        lang_low = detected_lang.lower()
+                        if forced_language is None and (
+                            lang_low in IMPLAUSIBLE_STT_LANGUAGES or _is_foreign_script_noise(raw_text)
+                        ):
+                            logger.info(
+                                f"🌐 [STT DRIFT RESCUE] Foreign drift (lang='{detected_lang}', text='{raw_text[:60]}') -> retrying with language='hi'"
+                            )
+                            return await self.transcribe_wav(wav_bytes, forced_language="hi")
+
+                        # Guard 2: Drop silence hallucinations ("Thank you.", high no_speech_prob, residual foreign script)
+                        if _is_verbose_silence_hallucination(segments, raw_text):
+                            logger.info(f"🔇 [STT SILENCE DROPPED] Filtered hallucination: '{raw_text[:60]}' (lang={detected_lang})")
+                            return "", "FILTERED_HALLUCINATION"
+
+                        clean_text = _sanitize_transcript(raw_text)
+                        if not clean_text:
+                            logger.info(f"🔇 [STT SANITIZER DROPPED] Filtered noise: '{raw_text[:60]}' (lang={detected_lang})")
+                            return "", "FILTERED_NOISE"
+
+                        return clean_text, f"{pid}/{model_id}"
+                    except asyncio.CancelledError:
+                        raise
                     except Exception as exc:
                         code = getattr(exc, "status_code", 0) or 0
                         err_text = _redact_secrets(str(exc))
@@ -811,6 +1051,8 @@ class LiveOmniOrchestrator:
                         if code == 503:
                             self.temp_broken_until[f"{category}::{model_id}"] = time.time() + self.OVERLOADED_503_TTL_SEC
                         break
+                    except asyncio.CancelledError:
+                        raise
                     except Exception as exc:
                         code = getattr(exc, "status_code", 0) or 0
                         err_text = _redact_secrets(str(exc))
@@ -852,14 +1094,17 @@ class LiveOmniOrchestrator:
                 matches = [m for m in matches if m]
                 if matches:
                     return "\nRelevant Deep Memory:\n" + "\n".join(f"- {m[:300]}" for m in matches)
+        except asyncio.CancelledError:
+            raise
         except Exception:
             pass
         return ""
 
     def get_telemetry(self) -> Dict[str, Any]:
         return {
-            "version": "Mark 53.2 Live Omni-Engine",
+            "version": "Mark 54.0 Live Omni-Engine",
             "last_global_sync_epoch": self.last_global_sync,
+            "vad_rms_threshold": VAD_RMS_THRESHOLD,
             "active_providers": {
                 spec["id"]: {
                     "usable_keys": len(self.get_usable_keys(spec["id"])),
@@ -942,7 +1187,7 @@ manager = ConnectionManager()
 
 
 # ==============================================================================
-# 🎵 AUDIO VAD & WAV PACKAGING UTILITIES
+# 🎵 AUDIO PEAK + RMS VAD & WAV PACKAGING UTILITIES (Zero Extra Dependencies)
 # ==============================================================================
 def get_max_amplitude(pcm_bytes: bytes) -> int:
     count = len(pcm_bytes) // 2
@@ -950,6 +1195,17 @@ def get_max_amplitude(pcm_bytes: bytes) -> int:
         return 0
     samples = struct.unpack(f"<{count}h", pcm_bytes[: count * 2])
     return max(abs(s) for s in samples)
+
+
+def get_rms_amplitude(pcm_bytes: bytes) -> float:
+    """Computes 16-bit mono PCM Root-Mean-Square energy (strips 44-byte RIFF WAV header if present)."""
+    payload = pcm_bytes[44:] if pcm_bytes.startswith(b"RIFF") and len(pcm_bytes) > 44 else pcm_bytes
+    count = len(payload) // 2
+    if count == 0:
+        return 0.0
+    samples = struct.unpack(f"<{count}h", payload[: count * 2])
+    sum_sq = sum(s * s for s in samples)
+    return math.sqrt(sum_sq / count)
 
 
 def pcm_to_wav_bytes(pcm_bytes: bytes, sample_rate: int = VAD_SAMPLE_RATE) -> bytes:
@@ -1064,8 +1320,8 @@ async def _background_model_sync_loop():
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info(
-        f"🚀 Saarthi Live Omni-Engine (Render 5 • Mark 53.2 • AR PATEL STUDIO) booting up... "
-        f"(AuthEnabled={AUTH_ENABLED}, VectorLinked={bool(VECTOR_SERVER_URL)})"
+        f"🚀 Saarthi Live Omni-Engine (Render 5 • Mark 54.0 • AR PATEL STUDIO) booting up... "
+        f"(AuthEnabled={AUTH_ENABLED}, VectorLinked={bool(VECTOR_SERVER_URL)}, RMSGate={VAD_RMS_THRESHOLD})"
     )
     if not AUTH_ENABLED:
         logger.warning("⚠️ No SAARTHI_API_KEY / ROUTER_API_KEY configured — running in open dev mode!")
@@ -1083,7 +1339,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Saarthi Live Omni-Engine",
     description="Real-Time WebSocket Audio Streaming, Whisper STT & Multimodal AGI Server — AR PATEL STUDIO",
-    version="53.2.0",
+    version="54.0.0",
     lifespan=lifespan,
 )
 
@@ -1153,7 +1409,7 @@ async def root():
     return {
         "status": "Supreme Mainframe is Online.",
         "service": "WebSocket Audio Streaming API",
-        "version": "53.2.0",
+        "version": "54.0.0",
         "active_clients": len(manager.active_connections),
         "uptime_sec": int(time.time() - START_TIME),
     }
@@ -1164,7 +1420,7 @@ async def health_check():
     return {
         "status": "ok",
         "service": "Saarthi Live Omni-Engine",
-        "version": "53.2.0",
+        "version": "54.0.0",
         "uptime_sec": int(time.time() - START_TIME),
         "active_clients": len(manager.active_connections),
         "auth_enabled": AUTH_ENABLED,
@@ -1204,7 +1460,7 @@ async def force_sync_llm_models():
 
 
 # ==============================================================================
-# ⚡ REAL-TIME WEBSOCKET LIVE AUDIO & VISION ENDPOINT
+# ⚡ REAL-TIME WEBSOCKET LIVE AUDIO & VISION ENDPOINT (Non-Blocking Cancellable)
 # ==============================================================================
 @app.websocket("/ws/live_chat")
 async def live_chat_endpoint(websocket: WebSocket):
@@ -1213,7 +1469,6 @@ async def live_chat_endpoint(websocket: WebSocket):
     URL: wss://<aapka-render-5-url>.onrender.com/ws/live_chat
     Supports auth via `?token=...`, `x-api-key`, `Authorization: Bearer`, OR `init` frame `token`.
     """
-    # Optional pre-accept token check if client supplies query/header token
     query_token = (websocket.query_params.get("token") or "").strip()
     header_key = (websocket.headers.get("x-api-key") or "").strip()
     auth_hdr = (websocket.headers.get("authorization") or "").strip()
@@ -1234,11 +1489,13 @@ async def live_chat_endpoint(websocket: WebSocket):
 
     audio_buffer = bytearray()
     is_speaking = False
+    speech_chunk_count = 0
     last_voice_time = time.time()
     latest_image_b64: Optional[str] = None
     latest_focused_b64: Optional[str] = None
     session_history: List[dict] = []
     abort_state = {"epoch": 0}
+    active_turn_task: Optional[asyncio.Task] = None
     vision_ctx: Dict[str, Any] = {
         "speaker": "Boss",
         "camera_lens": "BACK",
@@ -1247,37 +1504,64 @@ async def live_chat_endpoint(websocket: WebSocket):
         "target_label": "",
     }
 
-    async def _flush_audio_turn(raw_audio: bytes, img_main: Optional[str], img_focus: Optional[str]):
+    def _cancel_active_turn(reason: str):
+        nonlocal active_turn_task
+        abort_state["epoch"] += 1
+        if active_turn_task is not None and not active_turn_task.done():
+            active_turn_task.cancel()
+            logger.info(f"⚡ Cancelled in-flight AI turn task ({reason}).")
+        active_turn_task = None
+
+    async def _flush_audio_turn(raw_audio: bytes, img_main: Optional[str], img_focus: Optional[str], my_epoch: int):
         nonlocal session_history
+        try:
+            # Final Pre-STT RMS Silence Gate (blocks idle room/fan noise before calling Groq Whisper)
+            overall_rms = get_rms_amplitude(raw_audio)
+            if overall_rms < (VAD_RMS_THRESHOLD * 0.80):
+                logger.debug(f"🔇 [PRE-STT RMS GATE] Dropped quiet buffer (rms={overall_rms:.1f})")
+                return
+
+            wav_bytes = pcm_to_wav_bytes(raw_audio, VAD_SAMPLE_RATE)
+            user_text, stt_engine = await omni_engine.transcribe_wav(wav_bytes)
+            if not user_text or abort_state["epoch"] != my_epoch:
+                return
+
+            logger.info(f"🗣️ Transcribed ({stt_engine} | rms={overall_rms:.0f}): {user_text}")
+            await manager.send_json({"type": "transcription_update", "text": user_text}, websocket)
+
+            # Give Android 180ms RTT window to intercept local 0ms commands & send abort_generation
+            await asyncio.sleep(LOCAL_ABORT_GRACE_SEC)
+            if abort_state["epoch"] != my_epoch:
+                logger.info("⚡ Suppressed AI turn after abort_generation.")
+                return
+
+            imgs = [x for x in (img_main, img_focus) if x]
+            resp_payload, updated_hist = await run_live_ai_turn(
+                user_text=user_text,
+                images=imgs,
+                has_focused=bool(img_focus),
+                vision_ctx=dict(vision_ctx),
+                session_history=session_history,
+            )
+            if abort_state["epoch"] != my_epoch:
+                logger.info("⚡ Discarded late AI response after abort_generation.")
+                return
+
+            session_history = updated_hist
+            manager.total_audio_turns += 1
+            await manager.send_json(resp_payload, websocket)
+        except asyncio.CancelledError:
+            logger.info("⚡ Audio AI turn task cancelled cleanly.")
+        except Exception as exc:
+            logger.error(f"💀 Audio turn task error: {_redact_secrets(str(exc))}")
+
+    def _spawn_audio_turn(raw_audio: bytes, img_main: Optional[str], img_focus: Optional[str]):
+        nonlocal active_turn_task
+        if active_turn_task is not None and not active_turn_task.done():
+            logger.debug("⏳ Previous audio turn still active — skipping overlapping silence flush.")
+            return
         my_epoch = abort_state["epoch"]
-        wav_bytes = pcm_to_wav_bytes(raw_audio, VAD_SAMPLE_RATE)
-        user_text, stt_engine = await omni_engine.transcribe_wav(wav_bytes)
-        if not user_text:
-            return
-
-        logger.info(f"🗣️ Transcribed ({stt_engine}): {user_text}")
-        await manager.send_json({"type": "transcription_update", "text": user_text}, websocket)
-        await asyncio.sleep(0.06)
-
-        if abort_state["epoch"] != my_epoch:
-            logger.info("⚡ Suppressed AI turn after abort_generation.")
-            return
-
-        imgs = [x for x in (img_main, img_focus) if x]
-        resp_payload, updated_hist = await run_live_ai_turn(
-            user_text=user_text,
-            images=imgs,
-            has_focused=bool(img_focus),
-            vision_ctx=dict(vision_ctx),
-            session_history=session_history,
-        )
-        if abort_state["epoch"] != my_epoch:
-            logger.info("⚡ Discarded late AI response after abort_generation.")
-            return
-
-        session_history = updated_hist
-        manager.total_audio_turns += 1
-        await manager.send_json(resp_payload, websocket)
+        active_turn_task = asyncio.create_task(_flush_audio_turn(raw_audio, img_main, img_focus, my_epoch))
 
     try:
         while True:
@@ -1338,16 +1622,18 @@ async def live_chat_endpoint(websocket: WebSocket):
                 continue
 
             # --------------------------------------------------------
-            # ⚡ ABORT GENERATION LISTENER (Local Android Command Takeover)
+            # ⚡ ABORT GENERATION LISTENER (Local Android Command / Hallucination Takeover)
             # --------------------------------------------------------
             if msg_type == "abort_generation":
-                abort_state["epoch"] += 1
+                reason = str(payload.get("reason") or "client_abort")
+                _cancel_active_turn(reason)
                 audio_buffer.clear()
                 is_speaking = False
+                speech_chunk_count = 0
                 continue
 
             # --------------------------------------------------------
-            # 🎤 AUDIO STREAM LISTENER: Real VAD + Whisper STT + AGI Routing
+            # 🎤 AUDIO STREAM LISTENER: Dual Peak+RMS VAD + Non-Blocking STT/AGI
             # --------------------------------------------------------
             if msg_type == "audio_stream":
                 b64_audio = payload.get("data")
@@ -1378,33 +1664,39 @@ async def live_chat_endpoint(websocket: WebSocket):
                 if chunk_bytes.startswith(b"RIFF"):
                     img_m, img_f = latest_image_b64, latest_focused_b64
                     latest_image_b64, latest_focused_b64 = None, None
-                    await _flush_audio_turn(chunk_bytes, img_m, img_f)
+                    _spawn_audio_turn(chunk_bytes, img_m, img_f)
                     continue
 
-                # Case B: Continuous 16kHz 16-bit mono PCM streaming with server-side VAD
+                # Case B: Continuous 16kHz 16-bit mono PCM streaming with Dual Peak + RMS VAD
                 amp = get_max_amplitude(chunk_bytes)
+                rms = get_rms_amplitude(chunk_bytes)
                 audio_buffer.extend(chunk_bytes)
-                if amp > VAD_AMPLITUDE_THRESHOLD:
-                    is_speaking = True
-                    last_voice_time = time.time()
 
-                # Discard idle background noise before speech starts
+                if amp > VAD_AMPLITUDE_THRESHOLD and rms >= VAD_RMS_THRESHOLD:
+                    speech_chunk_count += 1
+                    last_voice_time = time.time()
+                    if speech_chunk_count >= VAD_MIN_SPEECH_CHUNKS:
+                        is_speaking = True
+
+                # Discard idle background noise before real speech begins (keep short 0.5s pre-roll)
                 if not is_speaking and len(audio_buffer) > VAD_SAMPLE_RATE * 2:
-                    audio_buffer.clear()
+                    del audio_buffer[:-VAD_SAMPLE_RATE]
+                    speech_chunk_count = 0
 
                 silence_elapsed = (time.time() - last_voice_time) > VAD_SILENCE_SEC
                 should_flush = (
                     (is_final_chunk and len(audio_buffer) > 4000)
                     or (is_speaking and silence_elapsed and len(audio_buffer) >= VAD_MIN_AUDIO_BYTES)
-                    or (len(audio_buffer) >= VAD_MAX_AUDIO_BYTES)
+                    or (is_speaking and len(audio_buffer) >= VAD_MAX_AUDIO_BYTES)
                 )
                 if should_flush:
                     is_speaking = False
+                    speech_chunk_count = 0
                     pcm_copy = bytes(audio_buffer)
                     audio_buffer.clear()
                     img_m, img_f = latest_image_b64, latest_focused_b64
                     latest_image_b64, latest_focused_b64 = None, None
-                    await _flush_audio_turn(pcm_copy, img_m, img_f)
+                    _spawn_audio_turn(pcm_copy, img_m, img_f)
 
             # --------------------------------------------------------
             # 💬 TEXT COMMAND LISTENER: Real Multi-Provider AGI & Vision
@@ -1424,6 +1716,7 @@ async def live_chat_endpoint(websocket: WebSocket):
                     await manager.send_json({"type": "ai_response", "reply": "Boss, command khali aaya hai.", "action": "NONE"}, websocket)
                     continue
 
+                _cancel_active_turn("superseded_by_text_command")
                 logger.info(f"💬 Text command received: {user_text[:120]}")
                 imgs = [str(x) for x in (b64_img, b64_focus) if x and len(str(x)) <= MAX_IMAGE_B64_CHARS]
                 resp_payload, session_history = await run_live_ai_turn(
@@ -1446,9 +1739,10 @@ async def live_chat_endpoint(websocket: WebSocket):
 
     except WebSocketDisconnect:
         logger.warning("⚠️ WebSocket disconnected cleanly by the client.")
-        manager.disconnect(websocket)
     except Exception as e:
         logger.error(f"💀 WebSocket Exception: {_redact_secrets(str(e))}")
+    finally:
+        _cancel_active_turn("websocket_closed")
         manager.disconnect(websocket)
 
 
